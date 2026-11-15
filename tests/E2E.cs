@@ -119,12 +119,16 @@ namespace Hatha
         }
 
         // ffplay plays a second of the piece without a window and reports its clock on stderr, the line the app reads.
+        // Without a window only the audio runs, and a machine with no sound card (a CI runner) has no audio
+        // device, so SDL's silent "dummy" device stands in: the clock still ticks in real time.
         static void Play()
         {
-            var ffplay = Process.Start(new ProcessStartInfo(Tools.Ffplay, "-hide_banner -nodisp -autoexit -ss 2 -t 1 " + Quote(video))
+            var start = new ProcessStartInfo(Tools.Ffplay, "-hide_banner -nodisp -autoexit -ss 2 -t 1 " + Quote(video))
             {
                 UseShellExecute = false, CreateNoWindow = true, RedirectStandardError = true,
-            });
+            };
+            start.EnvironmentVariables["SDL_AUDIODRIVER"] = "dummy";
+            var ffplay = Process.Start(start);
             string stderr = ffplay.StandardError.ReadToEnd();
             ffplay.WaitForExit();
             Expect(ffplay.ExitCode == 0, "ffplay exits 0");
